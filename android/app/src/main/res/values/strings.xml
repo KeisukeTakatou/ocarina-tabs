@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ocarina Tabs</string>
+    <string name="title_activity_main">Ocarina Tabs</string>
+    <string name="package_name">com.ocarinatabs.app</string>
+    <string name="custom_url_scheme">com.ocarinatabs.app</string>
+</resources>

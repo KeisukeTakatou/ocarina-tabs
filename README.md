@@ -14,7 +14,8 @@ It is built for two kinds of users:
   **Back up** / **Restore** (one JSON file) to keep a copy or move it to another device.
 - **Claude and scripts** use the CLI, which reads files or inline text and writes text, JSON, SVG, HTML or MIDI.
 
-Both run on the same platform-independent core (`src/core`, TypeScript, no dependencies), which a future Android app can reuse.
+Both run on the same platform-independent core (`src/core`, TypeScript, no dependencies). The **Android app** (`android/`) wraps
+the same web app with Capacitor: see [Android app](#android-app).
 
 ## Quick start
 
@@ -136,7 +137,8 @@ ocarina-tabs instruments --export <id>      Print a full chart definition (templ
 
 Common options: `-i 4|6|12`, `-k C`, `--voice alto`, `-t auto|octave|none|N`, `--out-of-range fold|mark`,
 `-f text|ascii|json|svg|html|midi|notes`, `--names concert|fingering|both|none`, `--size 150` (diagram size in %),
-`--notation tabs|staff|both` (SVG/HTML: tabs, sheet music, or sheet music above tabs), `-o file`,
+`--notation tabs|staff|both` (SVG/HTML: tabs, sheet music, or sheet music above tabs), `--no-rests` (leave rests
+out of the tabs; the app has a **Rests** toggle for the same thing), `-o file`,
 `--text "<notes>"`, `--track N`, `--part N`, `--staff N`, `--tune N`.
 Run `npm run ocarina -- help` for the full list.
 
@@ -179,18 +181,62 @@ src/core/            platform-independent library (no DOM / Node APIs)
   render/            SVG diagrams, tab sheet, text tabs, HTML page
 src/cli/main.ts      command line interface
 src/web/             web app (vanilla TS + Vite), WebAudio playback
+  native.ts          Android-only behaviour (share-sheet export, back button)
+android/             Capacitor Android project (generated web assets are git-ignored)
+capacitor.config.json  app id, name and Android WebView settings
 tests/               vitest suite
 examples/            sample songs in each format, custom chart example
 ```
 
-## Toward an Android app
+## Android app
 
-The core has no DOM or Node dependencies, and the web app is responsive and touch-friendly, with a web manifest and
-relative asset paths. There are two straightforward routes to Android:
+`android/` is a [Capacitor](https://capacitorjs.com) project that runs the built web app (`dist/`) in a WebView, so
+the phone app and the web app are the same code. App id `com.ocarinatabs.app`, Android 7 (API 24) and newer.
 
-1. **Capacitor (fastest).** Run `npm run build`, add Capacitor (`npx cap add android`), and ship `dist/` in a WebView.
-   File downloads need the Capacitor Filesystem/Share plugins instead of `<a download>`. `src/web/main.ts`'s `download()` is the single place to swap.
-2. **Native UI (Kotlin/Compose).** Either embed the core bundle in a JS engine, or port `instruments.ts` and
-   `arrange.ts`. They are small and data-driven, and the fingering charts can be exported to JSON with `instruments --export`.
+On Android the app behaves a little differently (`src/web/native.ts`):
+
+- **Export** writes the file to the app's cache and opens the system share sheet (Save to Files, Drive, email, Print…),
+  because WebViews ignore downloads. The separate **Print…** item is hidden for the same reason.
+- **Open file** shows every file, because Android's picker would otherwise grey out `.abc`, `.musicxml` and `.mxl`.
+- The **back button** closes the Export menu, stops playback, returns to the Music tab, and only then leaves the app.
+- The page runs edge to edge and keeps clear of the status and navigation bars. Dark mode follows the phone's setting.
+- Library, settings and songs live in the app's own storage (separate from any browser).
+
+### Build and test
+
+You need Android Studio (it brings the SDK and JDK 21). Then:
+
+```bash
+npm run android:sync
+```
+
+That builds the web app and copies it into `android/`. Run it after every web change. Then either:
+
+- **Android Studio:** `npm run android:open`, pick an emulator or a phone with USB debugging, and press Run.
+- **Command line:** `npm run android:run` builds, installs and starts it on a connected device or emulator.
+- **APK for testers:** `npm run android:apk` writes `android/app/build/outputs/apk/debug/app-debug.apk`. Send it to
+  a phone and open it there, allowing "Install unknown apps" for the app you opened it with. Testers who already have
+  an older build can install over it.
+
+`android:apk` uses Android Studio's bundled JDK when `JAVA_HOME` isn't set. For `android:run` or a plain Gradle build,
+set it yourself if Gradle complains about the Java version (PowerShell):
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+```
+
+### Test checklist
+
+1. The app starts with the blue ocarina splash and icon, and the top bar sits below the status bar.
+2. Examples load; **Play** sounds and highlights notes, and the page follows the playing note.
+3. **Open file** with a `.mid`, `.musicxml`/`.mxl` and `.abc` file from Downloads or Drive.
+4. **Export** → each format opens the share sheet; save one to Files and open it.
+5. **Library**: save a song, close the app completely, reopen: it's still there. **Back up** shares a JSON file;
+   **Restore** reads it back.
+6. The back button closes menus first, then leaves the app.
+7. Switch the phone to dark mode, rotate to landscape, and try the size slider and Side by side view.
+
+The debug build is signed with the Android debug key, which is fine for testers but not for Google Play. A Play release
+needs a release keystore (`npx cap build android` with signing options, or Android Studio's *Generate Signed Bundle*).
 
 The page also exposes `window.ocarinaTabs` (`loadText`, `set`, `arrangement`) so a native shell or an automation agent can drive it.
