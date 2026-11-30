@@ -41,6 +41,7 @@ import {
   writeMidi,
 } from '../core/index.ts';
 import { Player } from './audio.ts';
+import { isNative, onBackButton, shareFile } from './native.ts';
 import odeText from '../../examples/ode-to-joy.txt?raw';
 import graceAbc from '../../examples/amazing-grace.abc?raw';
 import twinkleXml from '../../examples/twinkle.musicxml?raw';
@@ -68,6 +69,8 @@ interface Settings {
   libraryId: string | null;
   /** What the Music tab shows: fingering tabs, staff notation, or both side by side. */
   notation: Notation;
+  /** Draw rests in the fingering tabs. */
+  rests: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -86,6 +89,7 @@ const DEFAULTS: Settings = {
   autoscroll: true,
   libraryId: null,
   notation: 'tabs',
+  rests: true,
 };
 
 const STORE_KEY = 'ocarina-tabs:v1';
@@ -199,6 +203,7 @@ const els = {
   music: $<HTMLDivElement>('music'),
   viewbar: $<HTMLDivElement>('viewbar'),
   notation: $<HTMLDivElement>('notation'),
+  rests: $<HTMLButtonElement>('rests'),
 };
 
 for (const k of COMMON_KEYS) els.key.append(new Option(k, k));
@@ -224,6 +229,8 @@ function syncControls() {
   els.sheet.hidden = state.notation === 'staff';
   els.music.classList.toggle('both', state.notation === 'both');
   for (const b of els.notation.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.value === state.notation));
+  els.rests.setAttribute('aria-pressed', String(state.rests));
+  els.rests.hidden = state.notation === 'staff';
   els.chart.hidden = state.tab !== 'chart';
   els.library.hidden = state.tab !== 'library';
   els.status.hidden = state.tab === 'library';
@@ -319,6 +326,7 @@ function renderSheet() {
     showHeader: state.notation !== 'both',
     names: state.names,
     showDurations: state.durations,
+    showRests: state.rests,
     scale: scale(),
     theme: CSS_THEME,
     textColor: 'var(--text)',
@@ -678,6 +686,10 @@ function startPlayback(fromBeat = 0) {
 // Export
 
 function download(name: string, content: BlobPart, type: string) {
+  if (isNative) {
+    shareFile(name, new Blob([content], { type })).catch((e) => toast(`Could not export ${name}: ${(e as Error).message}`));
+    return;
+  }
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement('a');
   a.href = url;
@@ -695,7 +707,7 @@ function baseName(): string {
 async function doExport(kind: string) {
   if (!current) return;
   const { arr, inst, score } = current;
-  const fixed = { width: 860, names: state.names, showDurations: state.durations, theme: LIGHT_THEME, scale: scale() };
+  const fixed = { width: 860, names: state.names, showDurations: state.durations, showRests: state.rests, theme: LIGHT_THEME, scale: scale() };
   const name = `${baseName()}-${inst.id}h-${state.key}`;
   switch (kind) {
     case 'svg':
@@ -957,6 +969,15 @@ els.notation.addEventListener('click', (e) => {
   const playing = document.querySelector<SVGGElement>('.cell.playing');
   if (playing) highlight(Number(playing.dataset.index));
 });
+els.rests.addEventListener('click', () => {
+  state.rests = !state.rests;
+  lastRowTop.clear();
+  syncControls();
+  const playing = document.querySelector<SVGGElement>('.cell.playing');
+  renderSheet();
+  saveSettings();
+  if (playing) highlight(Number(playing.dataset.index));
+});
 
 els.exportBtn.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -972,6 +993,33 @@ els.exportMenu.addEventListener('click', (e) => {
 document.addEventListener('click', () => {
   els.exportMenu.hidden = true;
   els.exportBtn.setAttribute('aria-expanded', 'false');
+});
+
+if (isNative) {
+  document.documentElement.classList.add('native');
+  // The Android WebView has no print dialog; the HTML export can be printed from another app.
+  els.exportMenu.querySelector<HTMLButtonElement>('[data-export="print"]')!.hidden = true;
+  // Android's file picker turns `accept` into MIME types and greys out .abc, .musicxml and .mxl files.
+  els.file.removeAttribute('accept');
+  els.libraryRestore.removeAttribute('accept');
+}
+onBackButton(() => {
+  if (!els.exportMenu.hidden) {
+    els.exportMenu.hidden = true;
+    els.exportBtn.setAttribute('aria-expanded', 'false');
+    return true;
+  }
+  if (player.playing) {
+    stopPlayback();
+    return true;
+  }
+  if (state.tab !== 'sheet') {
+    state.tab = 'sheet';
+    syncControls();
+    saveSettings();
+    return true;
+  }
+  return false;
 });
 
 for (const b of document.querySelectorAll<HTMLButtonElement>('.tabs button[data-tab]')) {

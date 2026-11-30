@@ -64,6 +64,7 @@ OUTPUT
   --width <px>             SVG/HTML sheet width (default 860)
   --size <percent>         SVG/HTML diagram size, e.g. 150 or 150% (default 100, range 40–400)
   --notation <view>        SVG/HTML: tabs (default) | staff (sheet music) | both (staff above tabs)
+  --no-rests               SVG/HTML: leave rests out of the fingering tabs (sheet music keeps them)
   -o, --out <file>         Write to file (format inferred from extension if --format omitted)
   --json                   Shortcut for --format json
 
@@ -78,7 +79,7 @@ EXAMPLES
 type Opts = Record<string, string | boolean>;
 
 const ALIASES: Record<string, string> = { i: 'instrument', k: 'key', t: 'transpose', f: 'format', o: 'out', h: 'help' };
-const FLAGS = new Set(['json', 'help', 'ascii']);
+const FLAGS = new Set(['json', 'help', 'ascii', 'no-rests']);
 
 function parseArgs(argv: string[]): { cmd: string; positional: string[]; opts: Opts } {
   const positional: string[] = [];
@@ -118,12 +119,13 @@ function notationOpt(opts: Opts): Notation {
 }
 
 /** --size → sheet options. */
-function diagramOpts(opts: Opts): { scale: number } {
+function diagramOpts(opts: Opts): { scale: number; showRests: boolean } {
+  const showRests = !opts['no-rests'];
   const raw = str(opts, 'size');
-  if (raw === undefined) return { scale: 1 };
+  if (raw === undefined) return { scale: 1, showRests };
   const n = parseFloat(raw);
   if (!Number.isFinite(n) || n <= 0) fail('--size must be a number such as 150 or 150%');
-  return { scale: raw.trim().endsWith('%') || n > 4 ? n / 100 : n };
+  return { scale: raw.trim().endsWith('%') || n > 4 ? n / 100 : n, showRests };
 }
 
 function str(o: Opts, k: string): string | undefined {

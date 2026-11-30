@@ -17,6 +17,8 @@ export interface SheetOptions {
   showDurations?: boolean;
   showLyrics?: boolean;
   showHeader?: boolean;
+  /** Draw a cell for each rest (default true). When false, rests are left out and bars of only rests disappear. */
+  showRests?: boolean;
   /** Diagram colours (default LIGHT_THEME). The app passes CSS_THEME to use its own CSS variables. */
   theme?: DiagramTheme;
   textColor?: string;
@@ -140,7 +142,9 @@ export function renderTabSheet(arr: Arrangement, inst: InstrumentDef, opts: Shee
 
   // Group events by measure.
   const measures: TabEvent[][] = [];
+  const showRests = opts.showRests ?? true;
   for (const e of arr.events) {
+    if (!showRests && e.status === 'rest') continue;
     const last = measures[measures.length - 1];
     if (last && last[0].measure === e.measure) last.push(e);
     else measures.push([e]);

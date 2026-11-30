@@ -348,6 +348,20 @@ describe('diagrams', () => {
     const arr = arrange(parseSimple('C5 D5 E5 F5'), { instrument: inst, tonic: 72 }, { transpose: 'none' });
     expect(renderTabSheet(arr, inst, { scale: 2 }).height).toBeGreaterThan(renderTabSheet(arr, inst).height + 40);
   });
+
+  it('can leave rests out of the tab sheet', () => {
+    const inst = getInstrument('12');
+    const arr = arrange(parseSimple('C5 r D5 r | r:4 | E5 F5 r:2'), { instrument: inst, tonic: 72 }, { transpose: 'none' });
+    const cells = (svg: string) => svg.match(/class="cell [^"]*"/g) ?? [];
+    const all = cells(renderTabSheet(arr, inst).svg);
+    const { svg } = renderTabSheet(arr, inst, { showRests: false });
+    expect(all.filter((c) => c.includes('cell-rest')).length).toBe(4);
+    expect(cells(svg).length).toBe(4);
+    expect(svg).not.toContain('cell-rest');
+    // The bar of only rests is gone, so its number is not drawn.
+    expect(svg).not.toMatch(/opacity="0.8">2</);
+    expect(svg).toMatch(/opacity="0.8">3</);
+  });
 });
 
 describe('transparent, theme-aware SVG', () => {

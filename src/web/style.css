@@ -52,7 +52,13 @@ body {
   color: var(--text);
   font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
+  box-sizing: border-box;
+  /* Edge-to-edge phones (Android app, installed PWA): keep clear of the navigation bar and side cutouts. */
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+/* Inside the Android app: no grey flash on tap, and buttons don't select as text on long press. */
+.native { -webkit-tap-highlight-color: transparent; }
+.native button, .native .btn, .native .tabs { -webkit-user-select: none; user-select: none; }
 
 button, select, input, textarea { font: inherit; color: inherit; }
 

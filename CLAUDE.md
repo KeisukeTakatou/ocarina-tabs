@@ -29,5 +29,9 @@ When a user wants a melody *in the app* (as note text), follow the `ocarina-impo
 ## Development
 
 - `npm test` runs vitest, `npm run typecheck` runs tsc, and `npm run dev` starts the web app (launch config "web" on port 5174).
-- Keep `src/core` free of DOM and Node APIs, because the web app and a future Android app share it.
+- Keep `src/core` free of DOM and Node APIs, because the web app and the Android app share it.
+- The Android app (`android/`, Capacitor) runs the built web app. After web changes run `npm run android:sync`;
+  `npm run android:apk` builds a debug APK (set `JAVA_HOME` to Android Studio's `jbr` if Gradle can't find Java 21).
+  Android-only code goes in `src/web/native.ts`. Save files only through `download()` in `src/web/main.ts` (it
+  opens the share sheet on Android, where `<a download>` and `window.print()` do nothing).
 - When changing a fingering chart, keep each chart chromatic with no gaps and keep primary fingerings unique. The test suite checks both.
